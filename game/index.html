@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Meridian 1936: grand strategy on a 3D globe, built for phones." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>Meridian 1936</title>
+  </head>
+  <body>
+    <canvas id="globe"></canvas>
+    <div id="mlabels" class="layer"></div>
+    <div id="ulabels" class="layer"></div>
+    <div id="ui"></div>
+    <div id="loader">
+      <div class="lbox">
+        <h1>MERIDIAN <span>1936</span></h1>
+        <div class="lbar"><div id="loadfill"></div></div>
+        <p id="loadmsg">Loading…</p>
+      </div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

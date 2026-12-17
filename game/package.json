@@ -1,0 +1,24 @@
+{
+  "name": "meridian-1936",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Meridian 1936: an original real-world grand strategy game on a 3D globe, built for phones.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "map": "node tools/topo2geo.mjs ../tmp-raw/countries50.geojson && python3 tools/build-map.py ../tmp-raw public/data",
+    "simtest": "node --experimental-strip-types tools/simtest.ts"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "world-atlas": "^2.0.2"
+  }
+}
