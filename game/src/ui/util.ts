@@ -35,3 +35,29 @@ export function btn(label: string, act: string, opts: { x?: string | number; y?:
 export function row(label: string, value: string): string {
   return `<div class="kv"><span>${label}</span><b>${value}</b></div>`;
 }
+
+/** localStorage that never throws (it can be missing or blocked in embedded frames and private modes). */
+export const store = {
+  get(k: string): string | null {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: string): boolean {
+    try {
+      localStorage.setItem(k, v);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  remove(k: string) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+  },
+};

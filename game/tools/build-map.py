@@ -9,7 +9,8 @@ Inputs (see game/README.md for where they come from):
   earth-topology.png    elevation proxy, 2048x1024
 
 Outputs (game/public/data):
-  idmap.bin   province id raster, 4096x2048 equirectangular, run-length encoded uint16 pairs (value, length)
+  idmap.json  province id raster, 4096x2048 equirectangular, run-length encoded little-endian uint16 pairs
+              (value, length), base64 in {"W", "H", "rle"} (JSON so any static host serves it)
   map.json    regions, provinces (name, position, terrain, area, population, coast), adjacency, rivers
 
 Provinces are spherical Voronoi cells of seed points (cities first, then filler points in empty land),
@@ -632,7 +633,9 @@ def main():
         arr[0::2] = row[starts]
         arr[1::2] = ends - starts
         out += arr.tobytes()
-    open(os.path.join(OUT, 'idmap.bin'), 'wb').write(out)
+    import base64
+    with open(os.path.join(OUT, 'idmap.json'), 'w') as f:
+        json.dump({'W': W, 'H': H, 'rle': base64.b64encode(bytes(out)).decode('ascii')}, f)
     print('idmap bytes', len(out))
 
     adj = [[] for _ in range(N)]

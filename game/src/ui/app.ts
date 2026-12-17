@@ -14,7 +14,7 @@ import { UnitLayer, MapText, slerp, unitScale } from '../render/units.ts';
 import type { FigureKind, MapLabel, Stack } from '../render/units.ts';
 import * as P from './panels.ts';
 import { ICON } from './icons.ts';
-import { btn, chip, esc, num, pct } from './util.ts';
+import { btn, chip, esc, num, pct, store } from './util.ts';
 
 const SAVE_KEY = 'meridian1936.save.';
 const TABS: { id: string; label: string; icon: string }[] = [
@@ -155,7 +155,7 @@ export class App {
     this.text.setLabels(this.nationLabels(s, true));
     this.globe.autoSpin = 4;
     this.globe.flyTo(15, 30, 2.4, 1);
-    const hasAuto = !!localStorage.getItem(SAVE_KEY + 'auto'), hasManual = !!localStorage.getItem(SAVE_KEY + 'manual');
+    const hasAuto = !!store.get(SAVE_KEY + 'auto'), hasManual = !!store.get(SAVE_KEY + 'manual');
     const st = this.el.start;
     st.hidden = false;
     st.innerHTML = `
@@ -858,12 +858,12 @@ export class App {
         return;
       }
       case 'play': this.newGame(x!); return;
-      case 'continue': this.load(localStorage.getItem(SAVE_KEY + 'manual') && this.newerSave() === 'manual' ? 'manual' : 'auto'); return;
+      case 'continue': this.load(store.get(SAVE_KEY + 'manual') && this.newerSave() === 'manual' ? 'manual' : 'auto'); return;
       case 'help': this.help(false); return;
       case 'closeModal': this.closeModal(); return;
       case 'loadSlot': this.closeModal(); this.load(x!); return;
       case 'quality':
-        localStorage.setItem('meridian1936.quality', x!);
+        store.set('meridian1936.quality', x!);
         if (this.g) this.save('auto');
         location.reload();
         return;
@@ -1182,7 +1182,7 @@ export class App {
   showGameOver() {
     const go = this.g!.s.gameOver!;
     this.speed = 0;
-    localStorage.removeItem(SAVE_KEY + 'auto');
+    store.remove(SAVE_KEY + 'auto');
     this.modal(`<div class="event"><h3>${go.won ? 'The campaign is over' : 'Defeat'}</h3><p>${esc(go.text)}</p>
       <div class="opts">${btn('Back to the main menu', 'quit', { cls: 'pri' })}</div></div>`);
   }
@@ -1249,27 +1249,28 @@ export class App {
   save(slot: 'auto' | 'manual') {
     if (!this.g) return;
     try {
-      localStorage.setItem(SAVE_KEY + slot, JSON.stringify(this.g.s));
-      localStorage.setItem(SAVE_KEY + slot + '.meta', JSON.stringify({ when: Date.now(), date: fmtDate(this.g.s.hour), nation: this.g.s.nations[this.g.s.player].name }));
+      const ok = store.set(SAVE_KEY + slot, JSON.stringify(this.g.s)) &&
+        store.set(SAVE_KEY + slot + '.meta', JSON.stringify({ when: Date.now(), date: fmtDate(this.g.s.hour), nation: this.g.s.nations[this.g.s.player].name }));
+      if (!ok) this.toast('Saving failed: this browser does not allow storage here, or it is full.', 'warn');
     } catch {
-      this.toast('Saving failed: the browser storage is full.', 'warn');
+      this.toast('Saving failed.', 'warn');
     }
   }
 
   saveInfo(slot: string): string | null {
-    const meta = localStorage.getItem(SAVE_KEY + slot + '.meta');
-    if (!meta || !localStorage.getItem(SAVE_KEY + slot)) return null;
+    const meta = store.get(SAVE_KEY + slot + '.meta');
+    if (!meta || !store.get(SAVE_KEY + slot)) return null;
     const m = JSON.parse(meta) as { date: string; nation: string };
     return `${m.nation}, ${m.date}`;
   }
 
   newerSave(): 'auto' | 'manual' {
-    const t = (k: string) => (JSON.parse(localStorage.getItem(SAVE_KEY + k + '.meta') ?? '{"when":0}') as { when: number }).when;
+    const t = (k: string) => (JSON.parse(store.get(SAVE_KEY + k + '.meta') ?? '{"when":0}') as { when: number }).when;
     return t('manual') > t('auto') ? 'manual' : 'auto';
   }
 
   load(slot: string) {
-    const raw = localStorage.getItem(SAVE_KEY + slot);
+    const raw = store.get(SAVE_KEY + slot);
     if (!raw) return;
     try {
       const s = JSON.parse(raw) as GameState;

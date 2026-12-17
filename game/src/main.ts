@@ -4,6 +4,7 @@ import { decodeIdMap, parseMap } from './sim/mapdata.ts';
 import type { RawMap } from './sim/mapdata.ts';
 import { Globe } from './render/globe.ts';
 import { App } from './ui/app.ts';
+import { store } from './ui/util.ts';
 
 const loader = document.getElementById('loader')!;
 const msg = document.getElementById('loadmsg')!;
@@ -38,21 +39,35 @@ async function fetchWithProgress(url: string, onp: (f: number) => void): Promise
   return out.buffer;
 }
 
+function base64ToBuffer(b64: string): ArrayBuffer {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+interface Hot {
+  snapshot?: (fn: () => unknown) => void;
+  ready?: (fn: (d: unknown) => void) => void;
+  data?: unknown;
+}
+
 async function boot() {
   if (!document.createElement('canvas').getContext('webgl2')) {
     progress('This game needs a browser with WebGL 2 (any current phone or desktop browser).', 0);
     return;
   }
-  const stored = localStorage.getItem('meridian1936.quality');
+  const stored = store.get('meridian1936.quality');
   const quality: 'high' | 'low' = stored === 'low' || stored === 'high' ? stored : (navigator.hardwareConcurrency || 8) <= 4 ? 'low' : 'high';
   const base = import.meta.env.BASE_URL;
   progress('Surveying the world…', 0.05);
   const [mapBuf, idBuf] = await Promise.all([
     fetchWithProgress(base + 'data/map.json', (f) => progress('Surveying the world…', 0.05 + f * 0.25)),
-    fetchWithProgress(base + 'data/idmap.bin', () => undefined),
+    fetchWithProgress(base + 'data/idmap.json', () => undefined),
   ]);
   const raw = JSON.parse(new TextDecoder().decode(mapBuf)) as RawMap;
-  const ids = decodeIdMap(idBuf, raw.W, raw.H);
+  const idj = JSON.parse(new TextDecoder().decode(idBuf)) as { rle: string };
+  const ids = decodeIdMap(base64ToBuffer(idj.rle), raw.W, raw.H);
   const m = parseMap(raw);
   progress('Drawing borders…', 0.35);
   const canvas = document.getElementById('globe') as HTMLCanvasElement;
@@ -64,7 +79,23 @@ async function boot() {
   progress('Ready', 1);
   const app = new App(m, globe, quality);
   (window as unknown as { __app: App }).__app = app;
-  app.showStart();
+  // When the page is reloaded by a new version of the artifact, pick the campaign up where it was.
+  const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
+  let lastSnap = 0;
+  hot?.snapshot?.(() => {
+    if (!app.g || app.g.s.gameOver) return { resume: false };
+    if (performance.now() - lastSnap > 20000) {
+      lastSnap = performance.now();
+      app.save('auto');
+    }
+    return { resume: true };
+  });
+  const start = (d: { resume?: boolean } | undefined) => {
+    if (d?.resume && app.saveInfo('auto')) app.load('auto');
+    else app.showStart();
+  };
+  if (hot?.ready) hot.ready((d) => start(d as { resume?: boolean }));
+  else start(hot?.data as { resume?: boolean } | undefined);
   let last = performance.now();
   const loop = (t: number) => {
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));

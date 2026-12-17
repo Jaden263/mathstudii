@@ -136,11 +136,7 @@ export class Globe {
   }
 
   async loadTextures(dayUrl: string, reliefUrl: string) {
-    const loader = new THREE.TextureLoader();
-    const [day, relief] = await Promise.all([loader.loadAsync(dayUrl), loader.loadAsync(reliefUrl)]);
-    // rows run north to south, like the province raster
-    day.flipY = false;
-    relief.flipY = false;
+    const [day, relief] = await Promise.all([loadTexture(dayUrl), loadTexture(reliefUrl)]);
     day.colorSpace = THREE.SRGBColorSpace;
     day.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     day.wrapS = THREE.RepeatWrapping;
@@ -464,6 +460,26 @@ export class Globe {
   render() {
     this.renderer.render(this.scene, this.camera);
   }
+}
+
+/** Loads an image as a texture through fetch (works under strict content policies), rows north to south. */
+async function loadTexture(url: string): Promise<THREE.Texture> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${url}: ${res.status}`);
+      const bmp = await createImageBitmap(await res.blob(), { imageOrientation: 'none' });
+      const t = new THREE.Texture(bmp);
+      t.flipY = false;
+      t.needsUpdate = true;
+      return t;
+    } catch (e) {
+      console.warn('image bitmap path failed, falling back', e);
+    }
+  }
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  t.flipY = false;
+  return t;
 }
 
 export function smooth(a: number, b: number, x: number): number {
